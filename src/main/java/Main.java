@@ -17,6 +17,7 @@ public class Main {
             // Check for output and error redirection
             String outputFile = null;
             String errorFile = null;
+            boolean appendOutput = false;
             int redirectIndex = -1;
             for (int i = 0; i < parts.size(); i++) {
                 String token = parts.get(i);
@@ -24,6 +25,16 @@ public class Main {
                     redirectIndex = i;
                     if (redirectIndex + 1 < parts.size()) {
                         outputFile = parts.get(redirectIndex + 1);
+                        appendOutput = false;
+                        parts.remove(redirectIndex + 1);  // Remove filename
+                        parts.remove(redirectIndex);      // Remove operator
+                    }
+                    break;
+                } else if (token.equals(">>") || token.equals("1>>")) {
+                    redirectIndex = i;
+                    if (redirectIndex + 1 < parts.size()) {
+                        outputFile = parts.get(redirectIndex + 1);
+                        appendOutput = true;
                         parts.remove(redirectIndex + 1);  // Remove filename
                         parts.remove(redirectIndex);      // Remove operator
                     }
@@ -54,7 +65,7 @@ public class Main {
                     if (i > 1) out.append(' ');
                     out.append(parts.get(i));
                 }
-                writeOutput(out.toString(), outputFile);
+                writeOutput(out.toString(), outputFile, appendOutput);
             } else if (command.startsWith("type ")) {
                 String argument = command.substring(5);
                 String result;
@@ -68,9 +79,9 @@ public class Main {
                         result = argument + ": not found";
                     }
                 }
-                writeOutput(result, outputFile);
+                writeOutput(result, outputFile, appendOutput);
             } else if (command.equals("pwd")) {
-                writeOutput(currentDirectory, outputFile);
+                writeOutput(currentDirectory, outputFile, appendOutput);
             } else if (command.startsWith("cd")) {
                 String arg = "";
                 if (command.length() > 2 && command.charAt(2) == ' ') {
@@ -104,7 +115,7 @@ public class Main {
                     }
                 }
             } else {
-                executeExternalCommand(parts, outputFile, errorFile);
+                executeExternalCommand(parts, outputFile, errorFile, appendOutput);
             }
         }
     }
@@ -131,7 +142,7 @@ public class Main {
         return null;
     }
     
-    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile) throws Exception {
+    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile, boolean appendOutput) throws Exception {
         if (parts.isEmpty()) return;
 
         String programName = parts.get(0);
@@ -154,7 +165,11 @@ public class Main {
         }
         
         if (outputFile != null) {
-            pb.redirectOutput(ProcessBuilder.Redirect.to(new File(outputFile)));
+            if (appendOutput) {
+                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(outputFile)));
+            } else {
+                pb.redirectOutput(ProcessBuilder.Redirect.to(new File(outputFile)));
+            }
         } else {
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
         }
@@ -163,13 +178,13 @@ public class Main {
         process.waitFor();
     }
 
-    static void writeOutput(String text, String outputFile) throws Exception {
+    static void writeOutput(String text, String outputFile, boolean appendOutput) throws Exception {
         if (outputFile == null) {
             System.out.println(text);
             return;
         }
 
-        try (java.io.PrintWriter writer = new java.io.PrintWriter(new java.io.FileWriter(outputFile))) {
+        try (java.io.PrintWriter writer = new java.io.PrintWriter(new java.io.FileWriter(outputFile, appendOutput))) {
             writer.println(text);
         }
     }
