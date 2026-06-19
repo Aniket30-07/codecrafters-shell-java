@@ -1,4 +1,6 @@
 import java.util.Scanner;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.File;
 
 public class Main {
@@ -10,6 +12,7 @@ public class Main {
             System.out.print("$ ");
             
             String command = scanner.nextLine();
+            List<String> parts = parseCommand(command);
             
             if (command.equals("exit")) {
                 System.exit(0);
@@ -107,5 +110,39 @@ public class Main {
         
         Process process = pb.start();
         process.waitFor();
+    }
+
+    static List<String> parseCommand(String command) {
+        List<String> result = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inSingleQuotes = false;
+
+        for (int i = 0; i < command.length(); i++) {
+            char c = command.charAt(i);
+
+            if (c == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                continue;
+            }
+
+            if (c == ' ') {
+                if (inSingleQuotes) {
+                    current.append(c);
+                } else {
+                    if (current.length() > 0) {
+                        result.add(current.toString());
+                        current.setLength(0);
+                    }
+                }
+            } else {
+                current.append(c);
+            }
+        }
+
+        if (current.length() > 0) {
+            result.add(current.toString());
+        }
+
+        return result;
     }
 }
