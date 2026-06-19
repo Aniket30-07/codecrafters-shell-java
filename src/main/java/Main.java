@@ -3,8 +3,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.io.File;
 
+class Job {
+    int jobNumber;
+    long pid;
+    String command;
+    Process process;
+}
+
 public class Main {
     static int nextJobNumber = 1;
+    static List<Job> jobs = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
@@ -101,7 +109,19 @@ public class Main {
             } else if (command.equals("pwd")) {
                 writeOutput(currentDirectory, outputFile, appendOutput);
             } else if (!parts.isEmpty() && parts.get(0).equals("jobs")) {
-                // No output for this stage
+                StringBuilder jobsOutput = new StringBuilder();
+                for (Job job : jobs) {
+                    if (job.process.isAlive()) {
+                        String status = String.format("%-24s", "Running");
+                        jobsOutput.append("[").append(job.jobNumber).append("]+");
+                        jobsOutput.append("  ");
+                        jobsOutput.append(status).append(job.command).append("\n");
+                    }
+                }
+                String output = jobsOutput.toString().trim();
+                if (!output.isEmpty()) {
+                    writeOutput(output, outputFile, appendOutput);
+                }
             } else if (command.startsWith("cd")) {
                 String arg = "";
                 if (command.length() > 2 && command.charAt(2) == ' ') {
@@ -135,7 +155,7 @@ public class Main {
                     }
                 }
             } else {
-                executeExternalCommand(parts, outputFile, errorFile, appendOutput, appendError, background);
+                executeExternalCommand(parts, outputFile, errorFile, appendOutput, appendError, background, command);
             }
         }
     }
@@ -162,7 +182,7 @@ public class Main {
         return null;
     }
     
-    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile, boolean appendOutput, boolean appendError, boolean background) throws Exception {
+    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile, boolean appendOutput, boolean appendError, boolean background, String originalCommand) throws Exception {
         if (parts.isEmpty()) return;
 
         String programName = parts.get(0);
@@ -200,6 +220,12 @@ public class Main {
 
         Process process = pb.start();
         if (background) {
+            Job job = new Job();
+            job.jobNumber = nextJobNumber;
+            job.pid = process.pid();
+            job.command = originalCommand;
+            job.process = process;
+            jobs.add(job);
             System.out.println("[" + nextJobNumber + "] " + process.pid());
             nextJobNumber++;
             return;
