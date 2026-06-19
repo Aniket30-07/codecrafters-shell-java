@@ -14,6 +14,24 @@ public class Main {
             String command = scanner.nextLine();
             List<String> parts = parseCommand(command);
             
+            // Check for output redirection
+            String outputFile = null;
+            int redirectIndex = -1;
+            for (int i = 0; i < parts.size(); i++) {
+                String token = parts.get(i);
+                if (token.equals(">") || token.equals("1>")) {
+                    redirectIndex = i;
+                    break;
+                }
+            }
+            
+            if (redirectIndex != -1 && redirectIndex + 1 < parts.size()) {
+                outputFile = parts.get(redirectIndex + 1);
+                // Remove redirection tokens in reverse order to avoid index shifting
+                parts.remove(redirectIndex + 1);  // Remove filename
+                parts.remove(redirectIndex);      // Remove operator
+            }
+            
             if (command.equals("exit")) {
                 System.exit(0);
             } else if (!parts.isEmpty() && parts.get(0).equals("echo")) {
@@ -74,7 +92,7 @@ public class Main {
                     }
                 }
             } else {
-                executeExternalCommand(parts);
+                executeExternalCommand(parts, outputFile);
             }
         }
     }
@@ -101,7 +119,7 @@ public class Main {
         return null;
     }
     
-    static void executeExternalCommand(List<String> parts) throws Exception {
+    static void executeExternalCommand(List<String> parts, String outputFile) throws Exception {
         if (parts.isEmpty()) return;
 
         String programName = parts.get(0);
@@ -114,6 +132,11 @@ public class Main {
         }
 
         ProcessBuilder pb = new ProcessBuilder(parts);
+        
+        if (outputFile != null) {
+            pb.redirectOutput(ProcessBuilder.Redirect.to(new File(outputFile)));
+        }
+        
         pb.inheritIO();
 
         Process process = pb.start();
