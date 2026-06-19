@@ -74,7 +74,7 @@ public class Main {
                     }
                 }
             } else {
-                executeExternalCommand(command);
+                executeExternalCommand(parts);
             }
         }
     }
@@ -101,21 +101,21 @@ public class Main {
         return null;
     }
     
-    static void executeExternalCommand(String command) throws Exception {
-        String[] parts = command.split(" ");
-        String programName = parts[0];
-        
+    static void executeExternalCommand(List<String> parts) throws Exception {
+        if (parts.isEmpty()) return;
+
+        String programName = parts.get(0);
+
         String fullPath = findCommandInPath(programName);
-        
+
         if (fullPath == null) {
             System.out.println(programName + ": command not found");
             return;
         }
-        
-        // Create ProcessBuilder with original arguments (keeping argv[0] as program name)
+
         ProcessBuilder pb = new ProcessBuilder(parts);
         pb.inheritIO();
-        
+
         Process process = pb.start();
         process.waitFor();
     }
