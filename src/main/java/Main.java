@@ -37,9 +37,14 @@ public class Main {
                 } else if (command.length() > 2) {
                     arg = command.substring(3);
                 }
-                // Only handle absolute paths (start with '/') for this stage
-                if (arg.startsWith("/")) {
-                    File dir = new File(arg);
+                    // Handle absolute and relative paths
+                    if (!arg.isEmpty()) {
+                        File dir;
+                        if (arg.startsWith("/")) {
+                            dir = new File(arg);
+                        } else {
+                            dir = new File(currentDirectory, arg);
+                        }
                     if (dir.exists() && dir.isDirectory()) {
                         try {
                             String canonical = dir.getCanonicalPath();
