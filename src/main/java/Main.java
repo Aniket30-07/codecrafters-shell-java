@@ -133,11 +133,14 @@ public class Main {
 
         ProcessBuilder pb = new ProcessBuilder(parts);
         
+        pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        
         if (outputFile != null) {
             pb.redirectOutput(ProcessBuilder.Redirect.to(new File(outputFile)));
+        } else {
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
         }
-        
-        pb.inheritIO();
 
         Process process = pb.start();
         process.waitFor();
