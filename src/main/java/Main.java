@@ -19,6 +19,7 @@ public class Main {
         String currentDirectory = System.getProperty("user.dir");
         
         while (true) {
+            reapCompletedJobs(true);
             System.out.print("$ ");
             
             String command = scanner.nextLine();
@@ -109,36 +110,23 @@ public class Main {
             } else if (command.equals("pwd")) {
                 writeOutput(currentDirectory, outputFile, appendOutput);
             } else if (!parts.isEmpty() && parts.get(0).equals("jobs")) {
+                reapCompletedJobs(false);
                 StringBuilder jobsOutput = new StringBuilder();
-                List<Job> jobsToRemove = new ArrayList<>();
-                int lastIndex = jobs.size() - 1;
-                int secondLastIndex = jobs.size() - 2;
                 for (int i = 0; i < jobs.size(); i++) {
                     Job job = jobs.get(i);
                     String marker;
-                    if (i == lastIndex) {
+                    if (i == jobs.size() - 1) {
                         marker = "+";
-                    } else if (i == secondLastIndex) {
+                    } else if (i == jobs.size() - 2) {
                         marker = "-";
                     } else {
                         marker = " ";
                     }
-                    String status;
-                    String displayCommand = job.command;
-                    if (job.process.isAlive()) {
-                        status = String.format("%-24s", "Running");
-                    } else {
-                        status = String.format("%-24s", "Done");
-                        if (displayCommand.endsWith(" &")) {
-                            displayCommand = displayCommand.substring(0, displayCommand.length() - 2);
-                        }
-                        jobsToRemove.add(job);
-                    }
+                    String status = String.format("%-24s", "Running");
                     jobsOutput.append("[").append(job.jobNumber).append("]").append(marker);
                     jobsOutput.append("  ");
-                    jobsOutput.append(status).append(displayCommand).append("\n");
+                    jobsOutput.append(status).append(job.command).append("\n");
                 }
-                jobs.removeAll(jobsToRemove);
                 String output = jobsOutput.toString().trim();
                 if (!output.isEmpty()) {
                     writeOutput(output, outputFile, appendOutput);
@@ -201,6 +189,35 @@ public class Main {
         }
         
         return null;
+    }
+
+    static void reapCompletedJobs(boolean printDone) {
+        List<Job> jobsToRemove = new ArrayList<>();
+        int lastIndex = jobs.size() - 1;
+        int secondLastIndex = jobs.size() - 2;
+        for (int i = 0; i < jobs.size(); i++) {
+            Job job = jobs.get(i);
+            if (!job.process.isAlive()) {
+                if (printDone) {
+                    String marker;
+                    if (i == lastIndex) {
+                        marker = "+";
+                    } else if (i == secondLastIndex) {
+                        marker = "-";
+                    } else {
+                        marker = " ";
+                    }
+                    String displayCommand = job.command;
+                    if (displayCommand.endsWith(" &")) {
+                        displayCommand = displayCommand.substring(0, displayCommand.length() - 2);
+                    }
+                    String status = String.format("%-24s", "Done");
+                    System.out.println("[" + job.jobNumber + "]" + marker + "  " + status + displayCommand);
+                }
+                jobsToRemove.add(job);
+            }
+        }
+        jobs.removeAll(jobsToRemove);
     }
     
     static void executeExternalCommand(List<String> parts, String outputFile, String errorFile, boolean appendOutput, boolean appendError, boolean background, String originalCommand) throws Exception {
