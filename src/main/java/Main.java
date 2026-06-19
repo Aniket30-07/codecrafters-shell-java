@@ -126,7 +126,7 @@ public class Main {
                     }
                 }
             } else {
-                executeExternalCommand(parts, outputFile, errorFile, appendOutput);
+                executeExternalCommand(parts, outputFile, errorFile, appendOutput, appendError);
             }
         }
     }
