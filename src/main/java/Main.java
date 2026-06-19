@@ -129,6 +129,15 @@ public class Main {
         for (int i = 0; i < command.length(); i++) {
             char c = command.charAt(i);
 
+            // Handle backslash escapes (only outside quotes)
+            if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
+                if (i + 1 < command.length()) {
+                    current.append(command.charAt(i + 1));
+                    i++;  // Skip the escaped character
+                }
+                continue;
+            }
+
             if (c == '\'') {
                 if (!inDoubleQuotes) {
                     inSingleQuotes = !inSingleQuotes;
