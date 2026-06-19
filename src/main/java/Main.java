@@ -18,6 +18,7 @@ public class Main {
             String outputFile = null;
             String errorFile = null;
             boolean appendOutput = false;
+            boolean appendError = false;
             int redirectIndex = -1;
             for (int i = 0; i < parts.size(); i++) {
                 String token = parts.get(i);
@@ -43,6 +44,16 @@ public class Main {
                     redirectIndex = i;
                     if (redirectIndex + 1 < parts.size()) {
                         errorFile = parts.get(redirectIndex + 1);
+                        appendError = false;
+                        parts.remove(redirectIndex + 1);  // Remove filename
+                        parts.remove(redirectIndex);      // Remove operator
+                    }
+                    break;
+                } else if (token.equals("2>>")) {
+                    redirectIndex = i;
+                    if (redirectIndex + 1 < parts.size()) {
+                        errorFile = parts.get(redirectIndex + 1);
+                        appendError = true;
                         parts.remove(redirectIndex + 1);  // Remove filename
                         parts.remove(redirectIndex);      // Remove operator
                     }
@@ -53,7 +64,7 @@ public class Main {
             if (errorFile != null && !parts.isEmpty()) {
                 String builtinName = parts.get(0);
                 if (builtinName.equals("echo") || builtinName.equals("type") || builtinName.equals("pwd") || builtinName.equals("cd")) {
-                    new java.io.FileWriter(errorFile).close();
+                    new java.io.FileWriter(errorFile, appendError).close();
                 }
             }
             
@@ -142,7 +153,7 @@ public class Main {
         return null;
     }
     
-    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile, boolean appendOutput) throws Exception {
+    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile, boolean appendOutput, boolean appendError) throws Exception {
         if (parts.isEmpty()) return;
 
         String programName = parts.get(0);
@@ -159,7 +170,11 @@ public class Main {
         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
         
         if (errorFile != null) {
-            pb.redirectError(ProcessBuilder.Redirect.to(new File(errorFile)));
+            if (appendError) {
+                pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(errorFile)));
+            } else {
+                pb.redirectError(ProcessBuilder.Redirect.to(new File(errorFile)));
+            }
         } else {
             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         }
