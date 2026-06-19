@@ -27,6 +27,9 @@ public class Main {
                         System.out.println(argument + ": not found");
                     }
                 }
+            } else if (command.equals("pwd")) {
+                String cwd = System.getProperty("user.dir");
+                System.out.println(cwd);
             } else {
                 executeExternalCommand(command);
             }
@@ -34,7 +37,7 @@ public class Main {
     }
     
     static boolean isBuiltin(String cmd) {
-        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type");
+        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd");
     }
     
     static String findCommandInPath(String command) {
