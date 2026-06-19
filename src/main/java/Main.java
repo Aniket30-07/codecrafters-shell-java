@@ -35,30 +35,28 @@ public class Main {
             if (command.equals("exit")) {
                 System.exit(0);
             } else if (!parts.isEmpty() && parts.get(0).equals("echo")) {
-                if (parts.size() > 1) {
-                    StringBuilder out = new StringBuilder();
-                    for (int i = 1; i < parts.size(); i++) {
-                        if (i > 1) out.append(' ');
-                        out.append(parts.get(i));
-                    }
-                    System.out.println(out.toString());
-                } else {
-                    System.out.println();
+                StringBuilder out = new StringBuilder();
+                for (int i = 1; i < parts.size(); i++) {
+                    if (i > 1) out.append(' ');
+                    out.append(parts.get(i));
                 }
+                writeOutput(out.toString(), outputFile);
             } else if (command.startsWith("type ")) {
                 String argument = command.substring(5);
+                String result;
                 if (isBuiltin(argument)) {
-                    System.out.println(argument + " is a shell builtin");
+                    result = argument + " is a shell builtin";
                 } else {
                     String path = findCommandInPath(argument);
                     if (path != null) {
-                        System.out.println(argument + " is " + path);
+                        result = argument + " is " + path;
                     } else {
-                        System.out.println(argument + ": not found");
+                        result = argument + ": not found";
                     }
                 }
+                writeOutput(result, outputFile);
             } else if (command.equals("pwd")) {
-                System.out.println(currentDirectory);
+                writeOutput(currentDirectory, outputFile);
             } else if (command.startsWith("cd")) {
                 String arg = "";
                 if (command.length() > 2 && command.charAt(2) == ' ') {
@@ -144,6 +142,17 @@ public class Main {
 
         Process process = pb.start();
         process.waitFor();
+    }
+
+    static void writeOutput(String text, String outputFile) throws Exception {
+        if (outputFile == null) {
+            System.out.println(text);
+            return;
+        }
+
+        try (java.io.PrintWriter writer = new java.io.PrintWriter(new java.io.FileWriter(outputFile))) {
+            writer.println(text);
+        }
     }
 
     static List<String> parseCommand(String command) {
