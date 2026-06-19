@@ -22,6 +22,61 @@ public class Main {
             System.out.print("$ ");
             
             String command = scanner.nextLine();
+            if (command.contains("|")) {
+                String[] pipelineCommands = command.split("\\|", 2);
+                String leftCommand = pipelineCommands[0].trim();
+                String rightCommand = pipelineCommands[1].trim();
+                List<String> leftParts = parseCommand(leftCommand);
+                List<String> rightParts = parseCommand(rightCommand);
+                ProcessBuilder leftPB = new ProcessBuilder(leftParts);
+                ProcessBuilder rightPB = new ProcessBuilder(rightParts);
+                leftPB.redirectError(ProcessBuilder.Redirect.INHERIT);
+                rightPB.redirectError(ProcessBuilder.Redirect.INHERIT);
+                Process leftProcess = leftPB.start();
+                Process rightProcess = rightPB.start();
+                java.io.InputStream leftOutput = leftProcess.getInputStream();
+                java.io.OutputStream rightInput = rightProcess.getOutputStream();
+                java.io.InputStream rightOutput = rightProcess.getInputStream();
+                Thread pipeThread = new Thread(() -> {
+                    byte[] buffer = new byte[4096];
+                    int n;
+                    try {
+                        while ((n = leftOutput.read(buffer)) != -1) {
+                            rightInput.write(buffer, 0, n);
+                        }
+                    } catch (Exception e) {
+                        // ignore stream errors while piping
+                    } finally {
+                        try {
+                            rightInput.close();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                });
+                pipeThread.start();
+                byte[] buffer = new byte[4096];
+                int n;
+                while ((n = rightOutput.read(buffer)) != -1) {
+                    System.out.write(buffer, 0, n);
+                }
+                System.out.flush();
+                try {
+                    pipeThread.join();
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+                try {
+                    leftOutput.close();
+                } catch (Exception ignored) {
+                }
+                try {
+                    rightOutput.close();
+                } catch (Exception ignored) {
+                }
+                leftProcess.waitFor();
+                rightProcess.waitFor();
+                continue;
+            }
             List<String> parts = parseCommand(command);
             boolean background = false;
             if (!parts.isEmpty() && parts.get(parts.size() - 1).equals("&")) {
@@ -379,3 +434,4 @@ public class Main {
         return result;
     }
 }
+
