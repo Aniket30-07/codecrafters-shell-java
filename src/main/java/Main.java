@@ -27,80 +27,131 @@ public class Main {
             
             String command = scanner.nextLine();
             if (command.contains("|")) {
-                String[] pipelineCommands = command.split("\\|", 2);
-                String leftCommand = pipelineCommands[0].trim();
-                String rightCommand = pipelineCommands[1].trim();
-                List<String> leftParts = parseCommand(leftCommand);
-                List<String> rightParts = parseCommand(rightCommand);
-                boolean leftIsBuiltin = !leftParts.isEmpty() && isBuiltin(leftParts.get(0));
-                boolean rightIsBuiltin = !rightParts.isEmpty() && isBuiltin(rightParts.get(0));
-                if (leftIsBuiltin && rightIsBuiltin) {
-                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-                    executeBuiltin(leftParts, buffer);
-                    executeBuiltin(rightParts, System.out);
+                String[] stages = command.split("\\|");
+                List<List<String>> pipelineCommands = new ArrayList<>();
+                boolean anyBuiltin = false;
+                for (String s : stages) {
+                    List<String> p = parseCommand(s.trim());
+                    pipelineCommands.add(p);
+                    if (!p.isEmpty() && isBuiltin(p.get(0))) anyBuiltin = true;
+                }
+
+                // If any builtin present, keep using the two-stage builtin-aware logic
+                if (anyBuiltin) {
+                    if (pipelineCommands.size() == 2) {
+                        List<String> leftParts = pipelineCommands.get(0);
+                        List<String> rightParts = pipelineCommands.get(1);
+                        boolean leftIsBuiltin = !leftParts.isEmpty() && isBuiltin(leftParts.get(0));
+                        boolean rightIsBuiltin = !rightParts.isEmpty() && isBuiltin(rightParts.get(0));
+                        if (leftIsBuiltin && rightIsBuiltin) {
+                            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                            executeBuiltin(leftParts, buffer);
+                            executeBuiltin(rightParts, System.out);
+                            continue;
+                        }
+                        if (leftIsBuiltin && !rightIsBuiltin) {
+                            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                            executeBuiltin(leftParts, buffer);
+                            ProcessBuilder rightPB = new ProcessBuilder(rightParts);
+                            rightPB.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            Process rightProcess = rightPB.start();
+                            try (OutputStream rightInput = rightProcess.getOutputStream()) {
+                                rightInput.write(buffer.toByteArray());
+                            }
+                            java.io.InputStream rightOutput = rightProcess.getInputStream();
+                            byte[] outBuffer = new byte[4096];
+                            int n;
+                            while ((n = rightOutput.read(outBuffer)) != -1) {
+                                System.out.write(outBuffer, 0, n);
+                                System.out.flush();
+                            }
+                            try {
+                                rightOutput.close();
+                            } catch (Exception ignored) {
+                            }
+                            rightProcess.waitFor();
+                            continue;
+                        }
+                        if (!leftIsBuiltin && rightIsBuiltin) {
+                            ProcessBuilder leftPB = new ProcessBuilder(leftParts);
+                            leftPB.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            Process leftProcess = leftPB.start();
+                            java.io.InputStream leftOutput = leftProcess.getInputStream();
+                            byte[] discardBuffer = new byte[4096];
+                            while (leftOutput.read(discardBuffer) != -1) {
+                                // discard left stdout
+                            }
+                            try {
+                                leftOutput.close();
+                            } catch (Exception ignored) {
+                            }
+                            executeBuiltin(rightParts, System.out);
+                            leftProcess.waitFor();
+                            continue;
+                        }
+                    }
+                    // Builtins in multi-stage pipelines not supported in this stage
+                    System.out.println("pipeline with builtins not supported");
                     continue;
                 }
-                if (leftIsBuiltin && !rightIsBuiltin) {
-                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-                    executeBuiltin(leftParts, buffer);
-                    ProcessBuilder rightPB = new ProcessBuilder(rightParts);
-                    rightPB.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    Process rightProcess = rightPB.start();
-                    try (OutputStream rightInput = rightProcess.getOutputStream()) {
-                        rightInput.write(buffer.toByteArray());
-                    }
-                    java.io.InputStream rightOutput = rightProcess.getInputStream();
-                    byte[] outBuffer = new byte[4096];
-                    int n;
-                    while ((n = rightOutput.read(outBuffer)) != -1) {
-                        System.out.write(outBuffer, 0, n);
+
+                // All-external pipeline: build ProcessBuilders
+                List<ProcessBuilder> builders = new ArrayList<>();
+                for (List<String> pc : pipelineCommands) {
+                    builders.add(new ProcessBuilder(pc));
+                }
+
+                // redirect stderr for all builders
+                for (ProcessBuilder b : builders) b.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                // start all processes
+                List<Process> processes = new ArrayList<>();
+                for (ProcessBuilder b : builders) {
+                    processes.add(b.start());
+                }
+
+                // connect adjacent processes with copy threads
+                List<Thread> pipeThreads = new ArrayList<>();
+                for (int i = 0; i < processes.size() - 1; i++) {
+                    final Process src = processes.get(i);
+                    final Process dst = processes.get(i + 1);
+                    Thread t = new Thread(() -> {
+                        byte[] buf = new byte[4096];
+                        int r;
+                        try (java.io.InputStream in = src.getInputStream(); java.io.OutputStream out = dst.getOutputStream()) {
+                            while ((r = in.read(buf)) != -1) {
+                                out.write(buf, 0, r);
+                                out.flush();
+                            }
+                        } catch (Exception e) {
+                            // ignore expected stream errors
+                        }
+                    });
+                    t.start();
+                    pipeThreads.add(t);
+                }
+
+                // print last process output to terminal
+                Process last = processes.get(processes.size() - 1);
+                try (java.io.InputStream lastOut = last.getInputStream()) {
+                    byte[] outBuf = new byte[4096];
+                    int rn;
+                    while ((rn = lastOut.read(outBuf)) != -1) {
+                        System.out.write(outBuf, 0, rn);
                         System.out.flush();
                     }
-                    try {
-                        rightOutput.close();
-                    } catch (Exception ignored) {
-                    }
-                    rightProcess.waitFor();
-                    continue;
-                }
-                if (!leftIsBuiltin && rightIsBuiltin) {
-                    ProcessBuilder leftPB = new ProcessBuilder(leftParts);
-                    leftPB.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    Process leftProcess = leftPB.start();
-                    java.io.InputStream leftOutput = leftProcess.getInputStream();
-                    byte[] discardBuffer = new byte[4096];
-                    while (leftOutput.read(discardBuffer) != -1) {
-                        // discard left stdout
-                    }
-                    try {
-                        leftOutput.close();
-                    } catch (Exception ignored) {
-                    }
-                    executeBuiltin(rightParts, System.out);
-                    leftProcess.waitFor();
-                    continue;
-                }
-                ProcessBuilder leftPB = new ProcessBuilder(leftParts);
-                ProcessBuilder rightPB = new ProcessBuilder(rightParts);
-                leftPB.redirectError(ProcessBuilder.Redirect.INHERIT);
-                rightPB.redirectError(ProcessBuilder.Redirect.INHERIT);
-                List<ProcessBuilder> pipeline = Arrays.asList(leftPB, rightPB);
-                List<Process> processes = ProcessBuilder.startPipeline(pipeline);
-                Process leftProcess = processes.get(0);
-                Process rightProcess = processes.get(1);
-                java.io.InputStream rightOutput = rightProcess.getInputStream();
-                byte[] outBuffer = new byte[4096];
-                int n;
-                while ((n = rightOutput.read(outBuffer)) != -1) {
-                    System.out.write(outBuffer, 0, n);
-                    System.out.flush();
-                }
-                try {
-                    rightOutput.close();
                 } catch (Exception ignored) {
                 }
-                leftProcess.waitFor();
-                rightProcess.waitFor();
+
+                // wait for threads
+                for (Thread t : pipeThreads) {
+                    try { t.join(); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                }
+
+                // wait for processes
+                for (Process p : processes) {
+                    try { p.waitFor(); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                }
                 continue;
             }
             List<String> parts = parseCommand(command);
