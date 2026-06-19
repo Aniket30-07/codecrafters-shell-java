@@ -28,7 +28,7 @@ public class Main {
                     }
                 }
             } else {
-                System.out.println(command + ": command not found");
+                executeExternalCommand(command);
             }
         }
     }
@@ -53,5 +53,27 @@ public class Main {
         }
         
         return null;
+    }
+    
+    static void executeExternalCommand(String command) throws Exception {
+        String[] parts = command.split(" ");
+        String programName = parts[0];
+        
+        String fullPath = findCommandInPath(programName);
+        
+        if (fullPath == null) {
+            System.out.println(programName + ": command not found");
+            return;
+        }
+        
+        // Replace the program name with full path
+        parts[0] = fullPath;
+        
+        // Create ProcessBuilder and execute
+        ProcessBuilder pb = new ProcessBuilder(parts);
+        pb.inheritIO();
+        
+        Process process = pb.start();
+        process.waitFor();
     }
 }
