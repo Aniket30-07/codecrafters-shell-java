@@ -93,6 +93,8 @@ public class Main {
                 writeOutput(result, outputFile, appendOutput);
             } else if (command.equals("pwd")) {
                 writeOutput(currentDirectory, outputFile, appendOutput);
+            } else if (!parts.isEmpty() && parts.get(0).equals("jobs")) {
+                // No output for this stage
             } else if (command.startsWith("cd")) {
                 String arg = "";
                 if (command.length() > 2 && command.charAt(2) == ' ') {
@@ -132,7 +134,7 @@ public class Main {
     }
     
     static boolean isBuiltin(String cmd) {
-        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd");
+        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd") || cmd.equals("jobs");
     }
     
     static String findCommandInPath(String command) {
