@@ -11,7 +11,6 @@ class Job {
 }
 
 public class Main {
-    static int nextJobNumber = 1;
     static List<Job> jobs = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
@@ -202,6 +201,19 @@ public class Main {
         return null;
     }
 
+    static int getNextJobNumber() {
+        if (jobs.isEmpty()) {
+            return 1;
+        }
+        int maxJobNumber = 0;
+        for (Job job : jobs) {
+            if (job.jobNumber > maxJobNumber) {
+                maxJobNumber = job.jobNumber;
+            }
+        }
+        return maxJobNumber + 1;
+    }
+
     static void reapCompletedJobs(boolean printDone) {
         List<Job> jobsToRemove = new ArrayList<>();
         int lastIndex = jobs.size() - 1;
@@ -270,13 +282,13 @@ public class Main {
         Process process = pb.start();
         if (background) {
             Job job = new Job();
-            job.jobNumber = nextJobNumber;
+            int jobNumber = getNextJobNumber();
+            job.jobNumber = jobNumber;
             job.pid = process.pid();
             job.command = originalCommand;
             job.process = process;
             jobs.add(job);
-            System.out.println("[" + nextJobNumber + "] " + process.pid());
-            nextJobNumber++;
+            System.out.println("[" + jobNumber + "] " + process.pid());
             return;
         }
         process.waitFor();
