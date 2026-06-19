@@ -112,12 +112,20 @@ public class Main {
             } else if (!parts.isEmpty() && parts.get(0).equals("jobs")) {
                 reapCompletedJobs(false);
                 StringBuilder jobsOutput = new StringBuilder();
-                for (int i = 0; i < jobs.size(); i++) {
-                    Job job = jobs.get(i);
+                List<Job> activeJobs = new ArrayList<>();
+                for (Job job : jobs) {
+                    if (job.process.isAlive()) {
+                        activeJobs.add(job);
+                    }
+                }
+                for (int i = 0; i < activeJobs.size(); i++) {
+                    Job job = activeJobs.get(i);
                     String marker;
-                    if (i == jobs.size() - 1) {
+                    if (activeJobs.size() == 1) {
                         marker = "+";
-                    } else if (i == jobs.size() - 2) {
+                    } else if (i == activeJobs.size() - 1) {
+                        marker = "+";
+                    } else if (i == activeJobs.size() - 2) {
                         marker = "-";
                     } else {
                         marker = " ";
