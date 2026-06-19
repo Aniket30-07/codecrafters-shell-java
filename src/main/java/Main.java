@@ -138,6 +138,21 @@ public class Main {
                 continue;
             }
 
+            // Handle backslash inside double quotes (only escape " and \)
+            if (c == '\\' && inDoubleQuotes) {
+                if (i + 1 < command.length()) {
+                    char next = command.charAt(i + 1);
+                    if (next == '"' || next == '\\') {
+                        current.append(next);
+                        i++;  // Skip the escaped character
+                        continue;
+                    }
+                }
+                // Not a special escape sequence, keep the backslash literal
+                current.append(c);
+                continue;
+            }
+
             if (c == '\'') {
                 if (!inDoubleQuotes) {
                     inSingleQuotes = !inSingleQuotes;
