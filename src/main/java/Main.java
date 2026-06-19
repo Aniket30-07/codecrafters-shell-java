@@ -1,5 +1,6 @@
 import java.util.Scanner;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.io.File;
 
@@ -32,42 +33,16 @@ public class Main {
                 ProcessBuilder rightPB = new ProcessBuilder(rightParts);
                 leftPB.redirectError(ProcessBuilder.Redirect.INHERIT);
                 rightPB.redirectError(ProcessBuilder.Redirect.INHERIT);
-                Process leftProcess = leftPB.start();
-                Process rightProcess = rightPB.start();
-                java.io.InputStream leftOutput = leftProcess.getInputStream();
-                java.io.OutputStream rightInput = rightProcess.getOutputStream();
+                List<ProcessBuilder> pipeline = Arrays.asList(leftPB, rightPB);
+                List<Process> processes = ProcessBuilder.startPipeline(pipeline);
+                Process leftProcess = processes.get(0);
+                Process rightProcess = processes.get(1);
                 java.io.InputStream rightOutput = rightProcess.getInputStream();
-                Thread pipeThread = new Thread(() -> {
-                    byte[] buffer = new byte[4096];
-                    int n;
-                    try {
-                        while ((n = leftOutput.read(buffer)) != -1) {
-                            rightInput.write(buffer, 0, n);
-                        }
-                    } catch (Exception e) {
-                        // ignore stream errors while piping
-                    } finally {
-                        try {
-                            rightInput.close();
-                        } catch (Exception ignored) {
-                        }
-                    }
-                });
-                pipeThread.start();
                 byte[] buffer = new byte[4096];
                 int n;
                 while ((n = rightOutput.read(buffer)) != -1) {
                     System.out.write(buffer, 0, n);
-                }
-                System.out.flush();
-                try {
-                    pipeThread.join();
-                } catch (InterruptedException ignored) {
-                    Thread.currentThread().interrupt();
-                }
-                try {
-                    leftOutput.close();
-                } catch (Exception ignored) {
+                    System.out.flush();
                 }
                 try {
                     rightOutput.close();
