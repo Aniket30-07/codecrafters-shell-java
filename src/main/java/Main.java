@@ -110,31 +110,34 @@ public class Main {
             } else if (command.equals("pwd")) {
                 writeOutput(currentDirectory, outputFile, appendOutput);
             } else if (!parts.isEmpty() && parts.get(0).equals("jobs")) {
-                reapCompletedJobs(false);
                 StringBuilder jobsOutput = new StringBuilder();
-                List<Job> activeJobs = new ArrayList<>();
-                for (Job job : jobs) {
-                    if (job.process.isAlive()) {
-                        activeJobs.add(job);
-                    }
-                }
-                for (int i = 0; i < activeJobs.size(); i++) {
-                    Job job = activeJobs.get(i);
+                List<Job> jobsToRemove = new ArrayList<>();
+                for (int i = 0; i < jobs.size(); i++) {
+                    Job job = jobs.get(i);
                     String marker;
-                    if (activeJobs.size() == 1) {
+                    if (i == jobs.size() - 1) {
                         marker = "+";
-                    } else if (i == activeJobs.size() - 1) {
-                        marker = "+";
-                    } else if (i == activeJobs.size() - 2) {
+                    } else if (i == jobs.size() - 2) {
                         marker = "-";
                     } else {
                         marker = " ";
                     }
-                    String status = String.format("%-24s", "Running");
+                    String status;
+                    String displayCommand = job.command;
+                    if (job.process.isAlive()) {
+                        status = String.format("%-24s", "Running");
+                    } else {
+                        status = String.format("%-24s", "Done");
+                        if (displayCommand.endsWith(" &")) {
+                            displayCommand = displayCommand.substring(0, displayCommand.length() - 2);
+                        }
+                        jobsToRemove.add(job);
+                    }
                     jobsOutput.append("[").append(job.jobNumber).append("]").append(marker);
                     jobsOutput.append("  ");
-                    jobsOutput.append(status).append(job.command).append("\n");
+                    jobsOutput.append(status).append(displayCommand).append("\n");
                 }
+                jobs.removeAll(jobsToRemove);
                 String output = jobsOutput.toString().trim();
                 if (!output.isEmpty()) {
                     writeOutput(output, outputFile, appendOutput);
