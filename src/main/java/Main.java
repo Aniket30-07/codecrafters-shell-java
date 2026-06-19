@@ -4,6 +4,8 @@ import java.util.List;
 import java.io.File;
 
 public class Main {
+    static int nextJobNumber = 1;
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         String currentDirectory = System.getProperty("user.dir");
@@ -13,6 +15,11 @@ public class Main {
             
             String command = scanner.nextLine();
             List<String> parts = parseCommand(command);
+            boolean background = false;
+            if (!parts.isEmpty() && parts.get(parts.size() - 1).equals("&")) {
+                background = true;
+                parts.remove(parts.size() - 1);
+            }
             
             // Check for output and error redirection
             String outputFile = null;
@@ -128,7 +135,7 @@ public class Main {
                     }
                 }
             } else {
-                executeExternalCommand(parts, outputFile, errorFile, appendOutput, appendError);
+                executeExternalCommand(parts, outputFile, errorFile, appendOutput, appendError, background);
             }
         }
     }
@@ -155,7 +162,7 @@ public class Main {
         return null;
     }
     
-    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile, boolean appendOutput, boolean appendError) throws Exception {
+    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile, boolean appendOutput, boolean appendError, boolean background) throws Exception {
         if (parts.isEmpty()) return;
 
         String programName = parts.get(0);
@@ -192,6 +199,11 @@ public class Main {
         }
 
         Process process = pb.start();
+        if (background) {
+            System.out.println("[" + nextJobNumber + "] " + process.pid());
+            nextJobNumber++;
+            return;
+        }
         process.waitFor();
     }
 
