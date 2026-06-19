@@ -11,9 +11,12 @@ public class Main {
             
             if (command.equals("exit")) {
                 System.exit(0);
+            } else if (command.startsWith("echo ")) {
+                String arguments = command.substring(5);
+                System.out.println(arguments);
+            } else {
+                System.out.println(command + ": command not found");
             }
-            
-            System.out.println(command + ": command not found");
         }
     }
 }
