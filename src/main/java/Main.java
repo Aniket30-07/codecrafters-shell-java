@@ -3,6 +3,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.io.File;
+import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.io.ByteArrayOutputStream;
 
 class Job {
     int jobNumber;
@@ -29,6 +32,54 @@ public class Main {
                 String rightCommand = pipelineCommands[1].trim();
                 List<String> leftParts = parseCommand(leftCommand);
                 List<String> rightParts = parseCommand(rightCommand);
+                boolean leftIsBuiltin = !leftParts.isEmpty() && isBuiltin(leftParts.get(0));
+                boolean rightIsBuiltin = !rightParts.isEmpty() && isBuiltin(rightParts.get(0));
+                if (leftIsBuiltin && rightIsBuiltin) {
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                    executeBuiltin(leftParts, buffer);
+                    executeBuiltin(rightParts, System.out);
+                    continue;
+                }
+                if (leftIsBuiltin && !rightIsBuiltin) {
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                    executeBuiltin(leftParts, buffer);
+                    ProcessBuilder rightPB = new ProcessBuilder(rightParts);
+                    rightPB.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    Process rightProcess = rightPB.start();
+                    try (OutputStream rightInput = rightProcess.getOutputStream()) {
+                        rightInput.write(buffer.toByteArray());
+                    }
+                    java.io.InputStream rightOutput = rightProcess.getInputStream();
+                    byte[] outBuffer = new byte[4096];
+                    int n;
+                    while ((n = rightOutput.read(outBuffer)) != -1) {
+                        System.out.write(outBuffer, 0, n);
+                        System.out.flush();
+                    }
+                    try {
+                        rightOutput.close();
+                    } catch (Exception ignored) {
+                    }
+                    rightProcess.waitFor();
+                    continue;
+                }
+                if (!leftIsBuiltin && rightIsBuiltin) {
+                    ProcessBuilder leftPB = new ProcessBuilder(leftParts);
+                    leftPB.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    Process leftProcess = leftPB.start();
+                    java.io.InputStream leftOutput = leftProcess.getInputStream();
+                    byte[] discardBuffer = new byte[4096];
+                    while (leftOutput.read(discardBuffer) != -1) {
+                        // discard left stdout
+                    }
+                    try {
+                        leftOutput.close();
+                    } catch (Exception ignored) {
+                    }
+                    executeBuiltin(rightParts, System.out);
+                    leftProcess.waitFor();
+                    continue;
+                }
                 ProcessBuilder leftPB = new ProcessBuilder(leftParts);
                 ProcessBuilder rightPB = new ProcessBuilder(rightParts);
                 leftPB.redirectError(ProcessBuilder.Redirect.INHERIT);
@@ -38,10 +89,10 @@ public class Main {
                 Process leftProcess = processes.get(0);
                 Process rightProcess = processes.get(1);
                 java.io.InputStream rightOutput = rightProcess.getInputStream();
-                byte[] buffer = new byte[4096];
+                byte[] outBuffer = new byte[4096];
                 int n;
-                while ((n = rightOutput.read(buffer)) != -1) {
-                    System.out.write(buffer, 0, n);
+                while ((n = rightOutput.read(outBuffer)) != -1) {
+                    System.out.write(outBuffer, 0, n);
                     System.out.flush();
                 }
                 try {
@@ -333,6 +384,40 @@ public class Main {
         try (java.io.PrintWriter writer = new java.io.PrintWriter(new java.io.FileWriter(outputFile, appendOutput))) {
             writer.println(text);
         }
+    }
+
+    static boolean executeBuiltin(List<String> parts, OutputStream out) {
+        if (parts.isEmpty()) {
+            return false;
+        }
+        PrintWriter writer = new PrintWriter(out, true);
+        String cmd = parts.get(0);
+        if (cmd.equals("echo")) {
+            StringBuilder outText = new StringBuilder();
+            for (int i = 1; i < parts.size(); i++) {
+                if (i > 1) outText.append(' ');
+                outText.append(parts.get(i));
+            }
+            writer.println(outText.toString());
+            return true;
+        }
+        if (cmd.equals("type") && parts.size() > 1) {
+            String argument = parts.get(1);
+            String result;
+            if (isBuiltin(argument)) {
+                result = argument + " is a shell builtin";
+            } else {
+                String path = findCommandInPath(argument);
+                if (path != null) {
+                    result = argument + " is " + path;
+                } else {
+                    result = argument + ": not found";
+                }
+            }
+            writer.println(result);
+            return true;
+        }
+        return false;
     }
 
     static List<String> parseCommand(String command) {
