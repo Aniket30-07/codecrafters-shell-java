@@ -39,6 +39,13 @@ public class Main {
                 }
             }
             
+            if (errorFile != null && !parts.isEmpty()) {
+                String builtinName = parts.get(0);
+                if (builtinName.equals("echo") || builtinName.equals("type") || builtinName.equals("pwd") || builtinName.equals("cd")) {
+                    new java.io.FileWriter(errorFile).close();
+                }
+            }
+            
             if (command.equals("exit")) {
                 System.exit(0);
             } else if (!parts.isEmpty() && parts.get(0).equals("echo")) {
