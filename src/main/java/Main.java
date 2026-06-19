@@ -37,15 +37,21 @@ public class Main {
                 } else if (command.length() > 2) {
                     arg = command.substring(3);
                 }
-                    // Handle absolute and relative paths
+                    // Handle ~, absolute and relative paths
                     if (!arg.isEmpty()) {
                         File dir;
-                        if (arg.startsWith("/")) {
+                        if (arg.equals("~")) {
+                            String home = System.getenv("HOME");
+                            if (home == null) {
+                                home = System.getProperty("user.home");
+                            }
+                            dir = new File(home);
+                        } else if (arg.startsWith("/")) {
                             dir = new File(arg);
                         } else {
                             dir = new File(currentDirectory, arg);
                         }
-                    if (dir.exists() && dir.isDirectory()) {
+                        if (dir.exists() && dir.isDirectory()) {
                         try {
                             String canonical = dir.getCanonicalPath();
                             currentDirectory = canonical;
