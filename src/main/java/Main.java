@@ -16,9 +16,17 @@ public class Main {
             
             if (command.equals("exit")) {
                 System.exit(0);
-            } else if (command.startsWith("echo ")) {
-                String arguments = command.substring(5);
-                System.out.println(arguments);
+            } else if (!parts.isEmpty() && parts.get(0).equals("echo")) {
+                if (parts.size() > 1) {
+                    StringBuilder out = new StringBuilder();
+                    for (int i = 1; i < parts.size(); i++) {
+                        if (i > 1) out.append(' ');
+                        out.append(parts.get(i));
+                    }
+                    System.out.println(out.toString());
+                } else {
+                    System.out.println();
+                }
             } else if (command.startsWith("type ")) {
                 String argument = command.substring(5);
                 if (isBuiltin(argument)) {
