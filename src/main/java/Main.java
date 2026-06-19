@@ -124,17 +124,33 @@ public class Main {
         List<String> result = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
 
         for (int i = 0; i < command.length(); i++) {
             char c = command.charAt(i);
 
             if (c == '\'') {
-                inSingleQuotes = !inSingleQuotes;
-                continue;
+                if (!inDoubleQuotes) {
+                    inSingleQuotes = !inSingleQuotes;
+                    continue;
+                } else {
+                    current.append(c);
+                    continue;
+                }
+            }
+
+            if (c == '"') {
+                if (!inSingleQuotes) {
+                    inDoubleQuotes = !inDoubleQuotes;
+                    continue;
+                } else {
+                    current.append(c);
+                    continue;
+                }
             }
 
             if (c == ' ') {
-                if (inSingleQuotes) {
+                if (inSingleQuotes || inDoubleQuotes) {
                     current.append(c);
                 } else {
                     if (current.length() > 0) {
