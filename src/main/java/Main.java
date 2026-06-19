@@ -4,6 +4,7 @@ import java.io.File;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
+        String currentDirectory = System.getProperty("user.dir");
         
         while (true) {
             System.out.print("$ ");
@@ -28,8 +29,7 @@ public class Main {
                     }
                 }
             } else if (command.equals("pwd")) {
-                String cwd = System.getProperty("user.dir");
-                System.out.println(cwd);
+                System.out.println(currentDirectory);
             } else if (command.startsWith("cd")) {
                 String arg = "";
                 if (command.length() > 2 && command.charAt(2) == ' ') {
@@ -37,23 +37,19 @@ public class Main {
                 } else if (command.length() > 2) {
                     arg = command.substring(3);
                 }
-
                 // Only handle absolute paths (start with '/') for this stage
                 if (arg.startsWith("/")) {
                     File dir = new File(arg);
                     if (dir.exists() && dir.isDirectory()) {
                         try {
                             String canonical = dir.getCanonicalPath();
-                            System.setProperty("user.dir", canonical);
+                            currentDirectory = canonical;
                         } catch (Exception e) {
                             // If canonicalization fails, don't change directory
                         }
                     } else {
                         System.out.println("cd: " + arg + ": No such file or directory");
                     }
-                } else if (!arg.isEmpty()) {
-                    // For non-absolute paths, currently not implemented; fallthrough to external
-                    executeExternalCommand(command);
                 }
             } else {
                 executeExternalCommand(command);
