@@ -66,10 +66,7 @@ public class Main {
             return;
         }
         
-        // Replace the program name with full path
-        parts[0] = fullPath;
-        
-        // Create ProcessBuilder and execute
+        // Create ProcessBuilder with original arguments (keeping argv[0] as program name)
         ProcessBuilder pb = new ProcessBuilder(parts);
         pb.inheritIO();
         
