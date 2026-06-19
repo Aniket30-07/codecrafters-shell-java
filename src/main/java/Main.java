@@ -14,22 +14,29 @@ public class Main {
             String command = scanner.nextLine();
             List<String> parts = parseCommand(command);
             
-            // Check for output redirection
+            // Check for output and error redirection
             String outputFile = null;
+            String errorFile = null;
             int redirectIndex = -1;
             for (int i = 0; i < parts.size(); i++) {
                 String token = parts.get(i);
                 if (token.equals(">") || token.equals("1>")) {
                     redirectIndex = i;
+                    if (redirectIndex + 1 < parts.size()) {
+                        outputFile = parts.get(redirectIndex + 1);
+                        parts.remove(redirectIndex + 1);  // Remove filename
+                        parts.remove(redirectIndex);      // Remove operator
+                    }
+                    break;
+                } else if (token.equals("2>")) {
+                    redirectIndex = i;
+                    if (redirectIndex + 1 < parts.size()) {
+                        errorFile = parts.get(redirectIndex + 1);
+                        parts.remove(redirectIndex + 1);  // Remove filename
+                        parts.remove(redirectIndex);      // Remove operator
+                    }
                     break;
                 }
-            }
-            
-            if (redirectIndex != -1 && redirectIndex + 1 < parts.size()) {
-                outputFile = parts.get(redirectIndex + 1);
-                // Remove redirection tokens in reverse order to avoid index shifting
-                parts.remove(redirectIndex + 1);  // Remove filename
-                parts.remove(redirectIndex);      // Remove operator
             }
             
             if (command.equals("exit")) {
@@ -90,7 +97,7 @@ public class Main {
                     }
                 }
             } else {
-                executeExternalCommand(parts, outputFile);
+                executeExternalCommand(parts, outputFile, errorFile);
             }
         }
     }
@@ -117,7 +124,7 @@ public class Main {
         return null;
     }
     
-    static void executeExternalCommand(List<String> parts, String outputFile) throws Exception {
+    static void executeExternalCommand(List<String> parts, String outputFile, String errorFile) throws Exception {
         if (parts.isEmpty()) return;
 
         String programName = parts.get(0);
@@ -132,7 +139,12 @@ public class Main {
         ProcessBuilder pb = new ProcessBuilder(parts);
         
         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        
+        if (errorFile != null) {
+            pb.redirectError(ProcessBuilder.Redirect.to(new File(errorFile)));
+        } else {
+            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        }
         
         if (outputFile != null) {
             pb.redirectOutput(ProcessBuilder.Redirect.to(new File(outputFile)));
